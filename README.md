@@ -285,28 +285,4 @@ Expected result: `10 passed`. Tests use a temporary database, so your real data 
 Tested with Python 3.13, matplotlib 3.11.2 and FastAPI 0.170.3.
 
 ---
-
-## 🧯 Troubleshooting
-
-| What you see | Fix |
-|---|---|
-| `No module named 'tracker'` | Run the command from `ExpensePilot_v1/`, and check that `tracker/__init__.py` exists |
-| `No module named 'matplotlib'` | Activate `.venv`, then install the requirements again |
-| `₹` crashes or shows as `?` on Windows | Run `set PYTHONUTF8=1` (PowerShell: `$env:PYTHONUTF8=1`) |
-| `error: no expenses in ...` | Pass a month that has data, such as `-m 2026-12` |
-| Port 8000 already in use | Add `--port 8001` to the `uvicorn` command |
-
----
-
-## 🗺️ Roadmap
-
-- [ ] Add more keywords and categories
-- [ ] `edit` command and `PUT /expenses/{id}` endpoint
-- [ ] CSV export
-- [ ] Monthly budget per category, marked on the chart
-- [ ] Show months with no spending as zero in the trend chart
-- [ ] Store keywords in a database table so users can edit them
-
----
-
 **Author:** [dhananjay singh](https://github.com/dhananjay-901)
