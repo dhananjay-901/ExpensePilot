@@ -5,57 +5,118 @@
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)
 ![Tests](https://img.shields.io/badge/Tests-pytest-success)
 
-An expense tracker with analytics, written in Python. It logs expenses into SQLite, **categorizes them automatically** and **draws monthly charts**. Use it from the terminal or over HTTP.
+An expense tracker with analytics, written in Python. It logs expenses into SQLite, **categorizes them automatically** and **draws monthly charts**. Use it from the browser, the terminal or over HTTP, and your entries **stay saved after a restart**.
 
-**Jump to:** [Quick start](#-quick-start) · [How it works](#-how-it-works) · [CLI](#-command-line) · [API](#-rest-api) · [Code tour](#-code-tour) · [Tests](#-tests) · [Troubleshooting](#-troubleshooting) · [Roadmap](#-roadmap)
+**Jump to:** [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Dashboard](#%EF%B8%8F-dashboard) · [CLI](#%EF%B8%8F-command-line) · [API](#-rest-api) · [Code tour](#-code-tour) · [Tests](#-tests) · [Troubleshooting](#-troubleshooting) · [Roadmap](#%EF%B8%8F-roadmap)
 
 ---
 
 ## 🚀 Quick start
 
-You need **Python 3.10+**. SQLite comes with Python, so there is no database to install.
+You need [Python 3.10+](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). SQLite comes with Python.
 
-**1. Clone and enter the project folder**
+### Step 1: Download the project
 
 ```bash
 git clone https://github.com/dhananjay-901/ExpensePilot.git
-cd ExpensePilot/ExpensePilot_v1
+cd ExpensePilot/Old_Versions
 ```
 
 > [!IMPORTANT]
-> The code lives in `ExpensePilot_v1/`. Run **every command below from inside that folder**.
+> Run **every command below from `Old_Versions/`**. This is where v3 runs as a package.
 
-**2. Create a virtual environment**
+### Step 2: Create a virtual environment and install the requirements
 
 <details open>
-<summary><b>macOS / Linux</b></summary>
+<summary><b>🪟 Windows (PowerShell)</b></summary>
 
-```bash
+```powershell
 python -m venv .venv
-source .venv/bin/activate
+.venv\Scripts\Activate.ps1
+python -m pip install -r ExpensePilot_v3/requirements.txt
+```
+
+If PowerShell blocks the activation script, run this first, then activate again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
 </details>
 
 <details>
-<summary><b>Windows</b></summary>
+<summary><b>🪟 Windows (Command Prompt)</b></summary>
 
 ```bat
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\activate.bat
+python -m pip install -r ExpensePilot_v3/requirements.txt
 ```
 
 </details>
 
-**3. Install, add sample data and see your first report**
+<details>
+<summary><b>🍎 macOS / 🐧 Linux</b></summary>
 
 ```bash
-pip install -r requirements.txt
-python seed.py                                # run once, running again adds duplicates
-python -m tracker.cli report -m 2026-12
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r ExpensePilot_v3/requirements.txt
 ```
 
-On a fresh database you should see:
+</details>
+
+This installs `fastapi`, `uvicorn`, `matplotlib`, `pytest` and `httpx`.
+
+### Step 3: Start the server
+
+```bash
+python -m uvicorn ExpensePilot_v3.api:app --reload
+```
+
+Keep this terminal open. The server is ready when you see `Application startup complete`.
+
+### Step 4: Open it in your browser 🎉
+
+| Page | Address |
+|---|---|
+| 🖥️ Dashboard | <http://127.0.0.1:8000> |
+| 📘 API docs | <http://127.0.0.1:8000/docs> |
+
+Or open the dashboard from a **second terminal**:
+
+| System | Command |
+|---|---|
+| Windows | `start http://127.0.0.1:8000` |
+| macOS | `open http://127.0.0.1:8000` |
+| Linux | `xdg-open http://127.0.0.1:8000` |
+
+**To stop the server**, press `Ctrl + C` in its terminal.
+
+### 🔁 Next time
+
+Open a terminal in the folder where you cloned the project, then:
+
+```bash
+cd ExpensePilot/Old_Versions
+# activate .venv with the command for your system from Step 2
+python -m uvicorn ExpensePilot_v3.api:app --reload
+```
+
+> [!NOTE]
+> The repository includes an `expenses.db` with some entries. For an empty tracker, delete `ExpensePilot_v3/expenses.db` before starting.
+
+<details>
+<summary><b>🌱 Want sample data?</b></summary>
+
+<br>
+
+Delete `ExpensePilot_v3/expenses.db` first, then run:
+
+```bash
+python -m ExpensePilot_v3.seed
+python -m ExpensePilot_v3.cli report -m 2026-12
+```
 
 ```text
 Bills         ₹ 18,000.00  75.9%
@@ -66,94 +127,99 @@ Entertainment ₹    649.00   2.7%
 TOTAL         ₹ 23,719.00
 ```
 
+Running `seed` again adds duplicates. The sample data covers October to December 2026.
+
+</details>
+
 ---
 
 ## 🧭 How it works
 
-The CLI and the API are thin front ends. All the real logic sits underneath, so it is written once.
+The dashboard, CLI and API are front ends. The real logic sits underneath, so it is written once.
 
 ```mermaid
 flowchart TD
-    CLI["⌨️ cli.py"] --> CORE["✅ core.py<br/>validate and categorize"]
-    API["🌐 api.py"] --> CORE
-    CLI --> AN["📊 analytics.py"]
-    API --> AN
-    CLI --> CH["📈 charts.py"]
-    API --> CH
+    UI["🖥️ dashboard.html"] --> API["🌐 api.py"]
+    CLI["⌨️ cli.py"] --> CORE["✅ core.py"]
+    API --> CORE
+    API --> AN["📊 analytics.py"]
+    CLI --> AN
+    API --> CH["📈 charts.py"]
+    CLI --> CH
     CH --> AN
     CORE --> DB["🗄️ db.py"]
     AN --> DB
     DB --> SQL[("SQLite")]
 ```
 
-Listing and deleting go straight from the CLI and API to `db.py`.
+Listing and deleting go straight from `api.py` and `cli.py` to `db.py`.
 
 ```text
 ExpensePilot/
-└── ExpensePilot_v1/
-    ├── tracker/
-    │   ├── __init__.py
-    │   ├── db.py           # store and fetch rows
-    │   ├── core.py         # validate and categorize
-    │   ├── analytics.py    # totals by category and month
-    │   ├── charts.py       # totals to PNG images
-    │   ├── cli.py          # terminal commands
-    │   └── api.py          # HTTP endpoints
-    ├── tests/
-    │   └── test_tracker.py
-    ├── seed.py             # sample data
-    └── requirements.txt
+└── Old_Versions/
+    └── ExpensePilot_v3/        # current runnable version
+        ├── db.py               # store and fetch rows
+        ├── core.py             # validate and categorize
+        ├── analytics.py        # totals by category and month
+        ├── charts.py           # totals to PNG images
+        ├── cli.py              # terminal commands
+        ├── api.py              # HTTP endpoints
+        ├── dashboard.html      # web frontend
+        ├── test_tracker.py     # tests
+        ├── seed.py             # sample data
+        ├── expenses.db         # saved entries
+        └── requirements.txt
 ```
+
+---
+
+## 🖥️ Dashboard
+
+| You can | How |
+|---|---|
+| 📅 Switch months | Use the **Viewing** month picker |
+| ➕ Add an expense | Fill in amount, description and date. Leave category on **Auto-detect** or pick one |
+| 📊 See where money went | Total, transaction count, top category, category chart and monthly trend |
+| 🗑️ Delete an entry | Click **×** beside it |
+| 🕘 See deleted entries | Click **Show history** |
 
 ---
 
 ## ⌨️ Command line
 
 ```bash
-python -m tracker.cli add 249.50 "lunch at cafe" -d 2026-12-29
-python -m tracker.cli list -m 2026-12
-python -m tracker.cli report -m 2026-12
-python -m tracker.cli chart -m 2026-12
+python -m ExpensePilot_v3.cli add 249.50 "lunch at cafe"
+python -m ExpensePilot_v3.cli list
+python -m ExpensePilot_v3.cli history
 ```
 
 | Command | What it does | Options |
 |---|---|---|
-| `add <amount> <description>` | Log an expense | `-c` category, `-d` date (`YYYY-MM-DD`) |
-| `list` | Show a month's expenses | `-m YYYY-MM` |
-| `report` | Category totals and percentages | `-m YYYY-MM` |
+| `add <amount> <description>` | Log an expense | `-c` category, `-d YYYY-MM-DD` |
+| `list` | Active expenses for a month | `-m YYYY-MM` |
+| `report` | Category totals | `-m YYYY-MM` |
 | `chart` | Save PNG charts into `charts/` | `-m YYYY-MM` |
-| `delete <id>` | Archive an expense without erasing its history | |
+| `delete <id>` | Archive an expense | |
+| `history` | Active and archived expenses | `-m YYYY-MM` (default: all months) |
 
-Dates and months default to today and the current month. The sample data covers October to December 2026, so pass `-m` to see it.
-
-The server and CLI use `Expanse_tracker\expenses.db` by default, regardless of the current working directory. Deleting an expense archives it; it no longer appears in active lists or totals, but remains in history. View all records with `python -m Expanse_tracker.cli history` or the `/expenses/history` API endpoint. To use another database file, set `EXPENSE_DB` or put `--db` **before** the command:
-
-```bash
-python -m tracker.cli --db personal.db add 120 "metro card"
-```
+`list`, `report` and `chart` default to the current month.
 
 ---
 
 ## 🌐 REST API
 
-```bash
-python -m pip install -r .\Expanse_tracker\requirements.txt
-py -m uvicorn Expanse_tracker.api:app --reload
-```
-
-Run those commands from the repository root. The dashboard is at <http://127.0.0.1:8000>; open <http://127.0.0.1:8000/docs> to try the endpoints.
+Interactive docs: <http://127.0.0.1:8000/docs>
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| `GET` | `/` | Dashboard |
 | `POST` | `/expenses` | Add an expense |
-| `GET` | `/expenses?month=2026-12` | List expenses (`month` is optional) |
-| `DELETE` | `/expenses/{id}` | Archive an expense; preserve it in history |
-| `GET` | `/expenses/history` | List active and archived expenses |
+| `GET` | `/expenses?month=2026-12` | Active expenses (`month` optional) |
+| `GET` | `/expenses/history` | Includes archived entries |
+| `DELETE` | `/expenses/{id}` | Archive an expense |
 | `GET` | `/reports/{month}` | Monthly summary |
 | `GET` | `/charts/categories/{month}` | Category chart (PNG) |
-| `GET` | `/charts/trend` | Monthly trend chart (PNG) |
-
-Example request (macOS / Linux shell):
+| `GET` | `/charts/trend` | Trend chart (PNG) |
 
 ```bash
 curl -X POST http://127.0.0.1:8000/expenses \
@@ -162,7 +228,7 @@ curl -X POST http://127.0.0.1:8000/expenses \
 ```
 
 > [!WARNING]
-> This API has **no login**. Keep it on your own machine, and add authentication before putting it online.
+> There is **no login**. Keep the app on your own machine.
 
 ---
 
@@ -175,26 +241,17 @@ Click a section to open it.
 
 <br>
 
-Whole words in the description are matched against a keyword list:
+Whole words in the description are matched against keyword lists, so `business` does not match `bus`:
 
 ```python
-def categorize(description):
-    """Pick a category by matching whole words; fall back to Other."""
-    words = set(re.findall(r"[a-z]+", description.lower()))
-    for category, keywords in KEYWORDS.items():
-        if words & set(keywords):
-            return category
-    return "Other"
+words = set(re.findall(r"[a-z]+", description.lower()))
+for category, keywords in KEYWORDS.items():
+    if words & set(keywords):
+        return category.lower()
+return "other"
 ```
 
-| Description | Category |
-|---|---|
-| `Uber to office` | Transport |
-| `vegetables and milk` | Groceries |
-| `netflix` | Entertainment |
-| `business cards` | Other (`bus` does not match `business`) |
-
-The first matching category wins, and a category you type yourself overrides it.
+A category you choose yourself overrides this.
 
 </details>
 
@@ -203,20 +260,12 @@ The first matching category wins, and a category you type yourself overrides it.
 
 <br>
 
-Floats cannot store most decimals exactly (`0.1 + 0.2` is not `0.3`), so ₹249.50 is saved as `24950` paise.
+Floats cannot store most decimals exactly, so ₹249.50 is saved as `24950` paise:
 
 ```python
-def to_paise(text):
-    """'249.50' -> 24950. Rejects junk, zero, negatives and fractions of a paisa."""
-    try:
-        value = Decimal(str(text).strip())
-    except InvalidOperation:
-        raise ValueError(f"not a number: {text!r}")
-    if not value.is_finite() or value <= 0 or value > Decimal("1000000000"):
-        raise ValueError("amount must be between 0.01 and 1,000,000,000")
-    if value != value.quantize(Decimal("0.01")):
-        raise ValueError("amount can have at most 2 decimal places")
-    return int(value * 100)
+value = Decimal(str(text).strip())
+...
+return int(value * 100)
 ```
 
 </details>
@@ -226,10 +275,10 @@ def to_paise(text):
 
 <br>
 
-User input is never built into the SQL text. The `?` placeholders send values separately:
+Values are sent separately from the SQL through `?` placeholders:
 
 ```python
-cur = conn.execute(
+curr = conn.execute(
     "INSERT INTO expenses (spent_on, amount, category, description) "
     "VALUES (?, ?, ?, ?)",
     (spent_on, amount, category, description),
@@ -239,38 +288,40 @@ cur = conn.execute(
 </details>
 
 <details>
-<summary><b>📊 How are the monthly totals calculated?</b></summary>
+<summary><b>💾 How do entries survive a restart?</b></summary>
 
 <br>
 
-The database does the adding:
-
-```python
-rows = conn.execute(
-    "SELECT category, SUM(amount) AS total FROM expenses "
-    "WHERE substr(spent_on, 1, 7) = ? "
-    "GROUP BY category ORDER BY total DESC, category",
-    (month,),
-)
+```mermaid
+flowchart LR
+    A["➕ Add expense"] --> B[("ExpensePilot_v3/expenses.db")]
+    B --> C["🔁 Restart the app"]
+    C --> D["✅ Entries still there"]
+    E["🗑️ Delete"] -. "marks as deleted" .-> B
 ```
 
-</details>
-
-<details>
-<summary><b>📈 Why don't the charts use <code>pyplot</code>?</b></summary>
-
-<br>
-
-`pyplot` keeps shared global state, which causes trouble inside a web server. Creating a `Figure` directly avoids it:
+**1. The database has a fixed location**, next to the code, so starting from a different folder does not open a different file:
 
 ```python
-from matplotlib.figure import Figure
-
-fig = Figure(figsize=(8, 4.5), layout="constrained")
-ax = fig.subplots()
+DEFAULT_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "expenses.db")
 ```
 
-The chart functions return PNG bytes, so the CLI can save them and the API can send them.
+**2. Deleting keeps the record.** The entry leaves your totals and charts but stays in history:
+
+```python
+"UPDATE expenses SET deleted_at = CURRENT_TIMESTAMP "
+"WHERE id = ? AND deleted_at IS NULL"
+```
+
+**3. Older databases are upgraded** without losing rows:
+
+```python
+columns = {row["name"] for row in conn.execute("PRAGMA table_info(expenses)")}
+if "deleted_at" not in columns:
+    conn.execute("ALTER TABLE expenses ADD COLUMN deleted_at TEXT")
+```
+
+To use a different database for the app or CLI, set the `EXPENSE_DB` environment variable.
 
 </details>
 
@@ -279,12 +330,55 @@ The chart functions return PNG bytes, so the CLI can save them and the API can s
 ## 🧪 Tests
 
 ```bash
-python -m pytest -q
+python -m pytest -q --import-mode=importlib ExpensePilot_v3/test_tracker.py
 ```
 
-Expected result: `11 passed`. Tests use a temporary database, so your real data is never touched. A deprecation warning about `httpx` may appear and does not affect the result.
-
-Tested with Python 3.13, matplotlib 3.11.2 and FastAPI 0.170.3.
+Expected: `11 passed` (checked on Python 3.13). Tests use temporary databases, so your data is not touched.
 
 ---
-**Author:** [dhananjay singh](https://github.com/dhananjay-901)
+
+## 🧯 Troubleshooting
+
+| What you see | Fix |
+|---|---|
+| `attempted relative import with no known parent package` | Run from `Old_Versions/` using the commands above |
+| `No module named 'ExpensePilot_v3'` | You are in the wrong folder. `cd` into `Old_Versions/` |
+| `₹` shows as `?` or crashes on Windows | Run `set PYTHONUTF8=1` (PowerShell: `$env:PYTHONUTF8=1`) |
+| Port 8000 already in use | Add `--port 8001` |
+
+<details>
+<summary><b>🕰️ Running v1 or v2</b></summary>
+
+<br>
+
+From `Old_Versions/`, replace `v3` with `v1` or `v2` in the `uvicorn` command. Only v2 has a dashboard; for v1 open `/docs`.
+
+In these two versions the CLI defaults to `expense.db` while the API uses `expenses.db`. Pass `--db expenses.db` before the CLI command so both see the same entries.
+
+</details>
+
+---
+
+## 🧬 Version history
+
+| Version | What it added | Web dashboard | Where entries are saved | Delete |
+|---|---|:---:|---|---|
+| [v1](Old_Versions/ExpensePilot_v1) | SQLite tracker, CLI, API, charts | ❌ | Depends on the folder you start from | Permanent |
+| [v2](Old_Versions/ExpensePilot_v2) | Interactive frontend | ✅ | Depends on the folder you start from | Permanent |
+| [**v3** (current)](Old_Versions/ExpensePilot_v3) | Reliable saving and history | ✅ | One fixed `expenses.db` beside the code | Archived |
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Web dashboard (v2)
+- [x] Entries saved in one place, with delete history (v3)
+- [ ] `edit` command and `PUT /expenses/{id}` endpoint
+- [ ] CSV export
+- [ ] Monthly budget per category, marked on the chart
+- [ ] Show months with no spending as zero in the trend chart
+- [ ] Store keywords in a database table so users can edit them
+
+---
+
+**Author:** [dhananjay singh](https://github.com/dhananjay-901) · Licensed under [Apache 2.0](LICENSE)
