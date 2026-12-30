@@ -54,6 +54,7 @@
     .chart-empty.visible { display: grid; }
     .activity { margin-top: 18px; }
     .count-pill { padding: 5px 9px; border-radius: 20px; background: #f2f5f1; color: #6a796f; font-size: 11px; font-weight: 650; }
+    .history-toggle { padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: white; color: var(--green); font-size: 11px; font-weight: 650; cursor: pointer; }
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
     th { padding: 11px 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: #8a958e; background: #fbfcfa; font-size: 10px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; }
@@ -155,8 +156,8 @@
 
         <article class="card section-card activity">
           <div class="section-head">
-            <div><h2>Recent activity</h2><p class="section-subtitle">Your expenses for the selected month</p></div>
-            <span class="count-pill" id="activity-count">0 entries</span>
+            <div><h2>Recent activity</h2><p class="section-subtitle" id="activity-subtitle">Your expenses for the selected month</p></div>
+            <div><button class="history-toggle" id="history-toggle" type="button">Show history</button> <span class="count-pill" id="activity-count">0 entries</span></div>
           </div>
           <div class="table-scroll">
             <table>
@@ -214,6 +215,7 @@
     const expenseList = document.getElementById("expense-list");
     const formNotice = document.getElementById("form-notice");
     const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+    let showingHistory = false;
     const today = new Date();
     const localDate = (date) => {
       const offset = date.getTimezoneOffset() * 60000;
@@ -233,16 +235,16 @@
       image.src = url;
     }
 
-    function renderExpenses(expenses) {
+    function renderExpenses(expenses, historyMode = false) {
       expenseList.replaceChildren();
-      document.getElementById("transaction-count").textContent = expenses.length;
+      document.getElementById("transaction-count").textContent = expenses.filter((expense) => !expense.deleted_at).length;
       document.getElementById("activity-count").textContent = `${expenses.length} ${expenses.length === 1 ? "entry" : "entries"}`;
       if (!expenses.length) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
         cell.colSpan = 5;
         cell.className = "empty-row";
-        cell.textContent = "No expenses this month. Add one to get started.";
+        cell.textContent = historyMode ? "No expense history for this month yet." : "No expenses this month. Add one to get started.";
         row.append(cell);
         expenseList.append(row);
         return;
@@ -264,13 +266,17 @@
         amount.className = "amount";
         amount.textContent = money.format(expense.amount);
         const actions = document.createElement("td");
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "delete-button";
-        remove.textContent = "×";
-        remove.setAttribute("aria-label", `Delete ${expense.description}`);
-        remove.addEventListener("click", () => deleteExpense(expense.id, remove));
-        actions.append(remove);
+        if (historyMode && expense.deleted_at) {
+          actions.textContent = "Deleted";
+        } else {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "delete-button";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", `Delete ${expense.description}`);
+          remove.addEventListener("click", () => deleteExpense(expense.id, remove));
+          actions.append(remove);
+        }
         row.append(description, category, date, amount, actions);
         expenseList.append(row);
       }
@@ -280,12 +286,16 @@
       const month = monthInput.value;
       document.getElementById("month-caption").textContent =
         `Here’s where your money went in ${new Date(`${month}-02T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}.`;
+      document.getElementById("activity-subtitle").textContent = showingHistory
+        ? "All recorded expenses, including deleted entries"
+        : "Your expenses for the selected month";
+      document.getElementById("history-toggle").textContent = showingHistory ? "Show active" : "Show history";
       showChart("category-chart", "category-empty", `/charts/categories/${month}?v=${Date.now()}`);
       showChart("trend-chart", "trend-empty", `/charts/trend?v=${Date.now()}`);
       try {
         const [reportResponse, expensesResponse] = await Promise.all([
           fetch(`/reports/${month}`),
-          fetch(`/expenses?month=${encodeURIComponent(month)}`)
+          fetch(`${showingHistory ? "/expenses/history" : "/expenses"}?month=${encodeURIComponent(month)}`)
         ]);
         if (!reportResponse.ok || !expensesResponse.ok) throw new Error("Could not load your expenses. Please try again.");
         const [report, expenses] = await Promise.all([reportResponse.json(), expensesResponse.json()]);
@@ -293,7 +303,7 @@
         const top = report.categories[0];
         document.getElementById("top-category").textContent = top ? top.category : "—";
         document.getElementById("top-category-note").textContent = top ? `${top.percent}% of this month’s spending` : "No spending yet";
-        renderExpenses(expenses);
+        renderExpenses(expenses, showingHistory);
       } catch (error) {
         document.getElementById("total-spent").textContent = "—";
         document.getElementById("top-category").textContent = "—";
@@ -322,6 +332,10 @@
     }
 
     monthInput.addEventListener("change", loadDashboard);
+    document.getElementById("history-toggle").addEventListener("click", () => {
+      showingHistory = !showingHistory;
+      loadDashboard();
+    });
     document.getElementById("add-expense-shortcut").addEventListener("click", () => {
       document.getElementById("amount").focus();
       document.getElementById("expense-form").scrollIntoView({ behavior: "smooth", block: "center" });

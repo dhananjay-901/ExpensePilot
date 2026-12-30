@@ -6,10 +6,11 @@ from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field 
 
-from . import analytics, charts, core, db
+from .Expanse_tracker import charts, core, db
+from .Expanse_tracker import analytics
 
 app = FastAPI(title = "Expense Tracker")
-DB_PATH = os.getenv("EXPENSE_DB", "expenses.db")
+DB_PATH = os.getenv("EXPENSE_DB") or db.DEFAULT_DB_PATH
 
 @app.get("/", include_in_schema=False)
 def dashboard():
@@ -43,6 +44,15 @@ def get_expenses(month: str | None = None):
 
     with db.connect(DB_PATH) as conn:
         rows = db.list_expenses(conn, month)
+    return [{**r, "amount": r["amount"] / 100} for r in rows]
+
+@app.get("/expenses/history")
+def expense_history(month: str | None = None):
+    if month:
+        valid_month(month)
+
+    with db.connect(DB_PATH) as conn:
+        rows = db.list_expenses(conn, month, include_deleted=True)
     return [{**r, "amount": r["amount"] / 100} for r in rows]
 
 @app.delete("/expenses/{expense_id}", status_code = 204)

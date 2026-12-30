@@ -122,11 +122,11 @@ python -m tracker.cli chart -m 2026-12
 | `list` | Show a month's expenses | `-m YYYY-MM` |
 | `report` | Category totals and percentages | `-m YYYY-MM` |
 | `chart` | Save PNG charts into `charts/` | `-m YYYY-MM` |
-| `delete <id>` | Remove an expense | |
+| `delete <id>` | Archive an expense without erasing its history | |
 
 Dates and months default to today and the current month. The sample data covers October to December 2026, so pass `-m` to see it.
 
-The data is stored in `expenses.db`. To use another file, set `EXPENSE_DB` or put `--db` **before** the command:
+The server and CLI use `Expanse_tracker\expenses.db` by default, regardless of the current working directory. Deleting an expense archives it; it no longer appears in active lists or totals, but remains in history. View all records with `python -m Expanse_tracker.cli history` or the `/expenses/history` API endpoint. To use another database file, set `EXPENSE_DB` or put `--db` **before** the command:
 
 ```bash
 python -m tracker.cli --db personal.db add 120 "metro card"
@@ -137,16 +137,18 @@ python -m tracker.cli --db personal.db add 120 "metro card"
 ## 🌐 REST API
 
 ```bash
-uvicorn tracker.api:app --reload
+python -m pip install -r .\Expanse_tracker\requirements.txt
+py -m uvicorn Expanse_tracker.api:app --reload
 ```
 
-👉 **Try it in your browser:** open <http://127.0.0.1:8000/docs> and click **Try it out** on any endpoint.
+Run those commands from the repository root. The dashboard is at <http://127.0.0.1:8000>; open <http://127.0.0.1:8000/docs> to try the endpoints.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `POST` | `/expenses` | Add an expense |
 | `GET` | `/expenses?month=2026-12` | List expenses (`month` is optional) |
-| `DELETE` | `/expenses/{id}` | Delete an expense |
+| `DELETE` | `/expenses/{id}` | Archive an expense; preserve it in history |
+| `GET` | `/expenses/history` | List active and archived expenses |
 | `GET` | `/reports/{month}` | Monthly summary |
 | `GET` | `/charts/categories/{month}` | Category chart (PNG) |
 | `GET` | `/charts/trend` | Monthly trend chart (PNG) |
@@ -280,7 +282,7 @@ The chart functions return PNG bytes, so the CLI can save them and the API can s
 python -m pytest -q
 ```
 
-Expected result: `10 passed`. Tests use a temporary database, so your real data is never touched. A deprecation warning about `httpx` may appear and does not affect the result.
+Expected result: `11 passed`. Tests use a temporary database, so your real data is never touched. A deprecation warning about `httpx` may appear and does not affect the result.
 
 Tested with Python 3.13, matplotlib 3.11.2 and FastAPI 0.170.3.
 

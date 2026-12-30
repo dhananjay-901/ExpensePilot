@@ -1,10 +1,10 @@
-from . import db
+from .Expanse_tracker import db
 
 def by_category(path, month):
     with db.connect(path) as conn:
         rows = conn.execute(
             "SELECT category, SUM(amount) AS total FROM expenses "
-            "WHERE substr(spent_on, 1, 7) = ? "
+            "WHERE substr(spent_on, 1, 7) = ? AND deleted_at IS NULL "
             "GROUP BY category ORDER BY total DESC, category",
             (month,),
         )
@@ -15,7 +15,8 @@ def by_month(path, last=12):
     with db.connect(path) as conn:
         rows = conn.execute(
             "SELECT substr(spent_on, 1, 7) AS month, SUM(amount) AS total "
-            "FROM expenses GROUP BY month ORDER BY month DESC LIMIT ?",
+            "FROM expenses WHERE deleted_at IS NULL "
+            "GROUP BY month ORDER BY month DESC LIMIT ?",
             (last,),   
         ).fetchall()
     return [(r["month"], r["total"]) for r in reversed(rows)]

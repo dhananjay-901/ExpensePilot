@@ -1,7 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from Expanse_tracker import analytics, api, core
+from . import core
+
+from . import analytics, api
 
 @pytest.fixture
 def path(tmp_path):

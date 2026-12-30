@@ -1,7 +1,11 @@
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
-from Expanse_tracker import analytics, api, core
+from .Expanse_tracker import db
+
+from .Expanse_tracker import analytics, api, core
 
 @pytest.fixture
 def path(tmp_path):
@@ -27,6 +31,27 @@ def test_summary(path):
     assert report["total"] == 400
     assert report["categories"][0] == {"category": "Food", "total": 300, "percent": 75.0}
 
+def test_existing_database_is_migrated_without_losing_expenses(tmp_path):
+    path = str(tmp_path / "existing.db")
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "CREATE TABLE expenses (id INTEGER PRIMARY KEY, spent_on TEXT NOT NULL, "
+            "amount INTEGER NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO expenses VALUES (1, '2026-12-05', 4950, 'Food', 'coffee')"
+        )
+
+    with db.connect(path) as conn:
+        rows = db.list_expenses(conn, include_deleted=True)
+        assert len(rows) == 1
+        assert rows[0]["description"] == "coffee"
+        assert rows[0]["deleted_at"] is None
+        assert db.delete_expense(conn, 1)
+        assert db.list_expenses(conn) == []
+        archived = db.list_expenses(conn, include_deleted=True)
+        assert archived[0]["deleted_at"] is not None
+
 def test_api(path, monkeypatch):
     monkeypatch.setattr(api, "DB_PATH", path)
     client = TestClient(api.app)
@@ -41,4 +66,9 @@ def test_api(path, monkeypatch):
     assert chart.content.startswith(b"\x89PNG")
     assert client.get("/reports/2026-13").status_code == 422
     assert client.delete(f"/expenses/{created.json()['id']}").status_code == 204
+    assert client.get("/expenses").json() == []
+    history = client.get("/expenses/history").json()
+    assert len(history) == 1
+    assert history[0]["description"] == "coffee"
+    assert history[0]["deleted_at"] is not None
     assert client.get("/charts/trend").status_code == 404

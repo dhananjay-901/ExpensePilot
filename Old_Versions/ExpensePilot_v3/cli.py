@@ -8,7 +8,7 @@ from . import analytics, charts, core, db
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="tracker", description="expense tracker")
-    parser.add_argument("--db", default=os.getenv("EXPENSE_DB", "expense.db"))
+    parser.add_argument("--db", default=os.getenv("EXPENSE_DB") or db.DEFAULT_DB_PATH)
     sub = parser.add_subparsers(dest="command", required=True)
 
     add = sub.add_parser("add", help = "log an expense")
@@ -21,8 +21,10 @@ def build_parser():
     for name, text in [("list", "show expense"), ("report", "category totals"), ("chart", "Save PNG charts")]:
         p = sub.add_parser(name, help=text)
         p.add_argument("-m", "--month", default=this_month, help = "YYYY-MM")
-    delete = sub.add_parser("delete", help = "remove an expense")
+    delete = sub.add_parser("delete", help = "archive an expense")
     delete.add_argument("id", type = int)
+    history = sub.add_parser("history", help="show all expenses, including archived ones")
+    history.add_argument("-m", "--month", help="YYYY-MM")
     return parser
 
 def run(args):
@@ -34,14 +36,23 @@ def run(args):
         with db.connect(args.db) as conn:
             if not db.delete_expense(conn, args.id):
                 raise LookupError(f"no expense with id {args.id}")
-        print(f"deleted{args.id}")
+        print(f"archived #{args.id}")
     
     else:
-        month = core.check_month(args.month)
+        month = core.check_month(args.month) if args.month else None
+        if args.command != "history" and month is None:
+            month = date.today().strftime("%Y-%m")
         if args.command == "list":
             with db.connect(args.db) as conn:
                 for e in db.list_expenses(conn, month):
                     print(f"{e['id']:>4} {e['spent_on']} ₹{e['amount'] / 100:>10,.2f} " f"{e['category']:<14}{e['description']}")
+
+        elif args.command == "history":
+            with db.connect(args.db) as conn:
+                for e in db.list_expenses(conn, month, include_deleted=True):
+                    status = f"deleted {e['deleted_at']}" if e["deleted_at"] else "active"
+                    print(f"{e['id']:>4} {e['spent_on']} ₹{e['amount'] / 100:>10,.2f} "
+                          f"{e['category']:<14}{e['description']} [{status}]")
 
         elif args.command == "report":
             report = analytics.summary(args.db, month)
